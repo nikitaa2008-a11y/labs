@@ -3,14 +3,13 @@ import castle
 
 random.seed(52)
 
-def run_game():
 
+def run_game():
     room = castle.start_room
     castle.hp = castle.start_hp
     castle.game_over = False
 
-    has_armor = False
-    has_sword = False
+    gear = set()
     sword_available = True
     armor_available = True
 
@@ -56,20 +55,20 @@ def run_game():
             item = command[5:].strip().lower()
             if room == castle.sword_room and item == castle.sword_name and sword_available:
                 sword_available = False
-                has_sword = True
+                castle.add_gear(gear, "sword")
                 print("Вы взяли меч.")
             elif room == castle.armor_room and item == castle.armor_name and armor_available:
                 armor_available = False
-                has_armor = True
+                castle.add_gear(gear, "armor")
                 print("Вы взяли кирасу.")
             else:
                 print(f"здесь нет предмета {item}.")
 
         elif command.startswith("use "):
             item = command[4:].strip().lower()
-            if item == castle.sword_name and has_sword:
+            if item == castle.sword_name and "sword" in gear:
                 print("вы используете меч (ничего не происходит)")
-            elif item == castle.armor_name and has_armor:
+            elif item == castle.armor_name and "armor" in gear:
                 print("вы используете кирасу (ничего не происходит)")
             else:
                 print(f"у Вас нет {item}.")
@@ -78,7 +77,9 @@ def run_game():
             if room != "lair":
                 print("тут не с кем сражаться")
             else:
-                castle.hp = castle.fight(has_armor, has_sword)
+                has_sword = "sword" in gear
+                has_armor = "armor" in gear
+                castle.fight(armor=has_armor, sword=has_sword)
 
         elif command == "exit":
             print("выход из игры")

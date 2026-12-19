@@ -7,12 +7,25 @@ random_event_chance = 30
 stairs_damage = 20
 stairs_chance = 10
 
-desc_gate = "|gate| Вы у ворот замка. На севере - двор"
-desc_yard = "|yard| Вы во дворе замка. На восток - кузница, запад - башня, север - логово дракона"
-desc_forge = "|forge| Вы в кузнице. На западе выход во двор"
-desc_tower = "|tower| Вы в башне. Наверху сокровищница, на востоке двор"
-desc_treasury = "|treasury| Вы в сокровищнице. Вниз - башня"
-desc_lair = "|lair| Вы в логове дракона! Дракон здесь. На юге - двор"
+rooms = ["gate", "yard", "forge", "tower", "treasury", "lair"]
+
+descriptions:dict = {
+    "gate": "Вы у ворот замка. На севере - двор",
+    "yard": "Вы во дворе замка. На восток - кузница, запад - башня, север - логово дракона",
+    "forge": "Вы в кузнице. На западе выход во двор",
+    "tower": "Вы в башне. Наверху сокровищница, на востоке двор",
+    "treasury": "Вы в сокровищнице. Вниз - башня",
+    "lair": "Вы в логове дракона! Дракон здесь. На юге - двор",
+}
+
+transitions:dict = {
+    "gate": {"north": "yard"},
+    "yard": {"south": "gate", "east": "forge", "west": "tower", "north": "lair"},
+    "forge": {"west": "yard"},
+    "tower": {"up": "treasury", "east": "yard"},
+    "treasury": {"down": "tower"},
+    "lair": {"south": "yard"},
+}
 
 sword_room = "forge"
 sword_name = "sword"
@@ -21,6 +34,8 @@ sword_desc = "Вы видите на одной из полок старый з�
 armor_room = "treasury"
 armor_name = "armor"
 armor_desc = "Вы видите старую кирасу"
+
+needed_gear = {"sword", "armor"}
 
 hp = start_hp
 game_over = False
@@ -36,23 +51,14 @@ def show_help():
     print()
 
 
-def describe(room, sword_available=True, armor_available=True):
-    if room == "gate":
-        print(desc_gate)
-    elif room == "yard":
-        print(desc_yard)
-    elif room == "forge":
-        print(desc_forge)
-        if sword_available:
-            print(sword_desc)
-    elif room == "tower":
-        print(desc_tower)
-    elif room == "treasury":
-        print(desc_treasury)
-        if armor_available:
-            print(armor_desc)
-    elif room == "lair":
-        print(desc_lair)
+def describe(room, sword_available, armor_available):
+    print(descriptions.get(room, "Неизвестная локация"))
+
+    if room == sword_room and sword_available:
+        print(sword_desc)
+    if room == armor_room and armor_available:
+        print(armor_desc)
+    if room == "lair":
         print("Дракон угрожающе смотрит на Вас")
     print()
 
@@ -60,42 +66,18 @@ def describe(room, sword_available=True, armor_available=True):
 def move(room, direction):
     global hp
 
-    if room == "gate":
-        if direction == "north":
-            return "yard"
-    elif room == "yard":
-        if direction == "south":
-            return "gate"
-        elif direction == "east":
-            return "forge"
-        elif direction == "west":
-            return "tower"
-        elif direction == "north":
-            return "lair"
-    elif room == "forge":
-        if direction == "west":
-            return "yard"
-    elif room == "tower":
-        if direction == "up":
-            if random.randint(1, 100) <= stairs_chance:
-                print("Лестница обрушилась и вы сильно ушиблись, вы теряете 20 hp")
-                hp = hp - stairs_damage
-                print(f"Осталось hp:{hp}")
-            return "treasury"
-        elif direction == "east":
-            return "yard"
-    elif room == "treasury":
-        if direction == "down":
-            if random.randint(1, 100) <= stairs_chance:
-                print("Лестница обрушилась и вы сильно ушиблись, вы теряете 20 hp")
-                hp = hp - stairs_damage
-                print(f"Осталось hp:{hp}")
-            return "tower"
-    elif room == "lair":
-        if direction == "south":
-            return "yard"
+    exits = transitions.get(room, {})
+    new_room = exits.get(direction)
 
-    return room
+    if new_room is None:
+        return room
+
+    if (room == "tower" and new_room == "treasury") or (room == "treasury" and new_room == "tower"):
+        if random.randint(1, 100) <= stairs_chance:
+            print("Лестница обрушилась и вы сильно ушиблись, вы теряете 20 hp")
+            hp = hp - stairs_damage
+
+    return new_room
 
 
 def fight(armor=False, sword=False):
@@ -129,4 +111,17 @@ def random_event(hp):
         print(f"Осталось hp:{hp}")
         print()
     return hp  
-        
+
+def add_gear(gear, g):
+    gear.add(g)
+    return gear
+
+def has_all(gear, needed):
+    return needed.issubset(gear)
+
+def gear_upper(gear):
+    return [g.upper() for g in gear]
+
+def rooms_without_lair():
+    return [r for r in rooms if r != "lair"]
+    
