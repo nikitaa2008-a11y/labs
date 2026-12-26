@@ -1,0 +1,11 @@
+{
+  "room": "lair",
+  "hp": 90,
+  "dragon_hp": 70,
+  "inventory": [
+    "armor"
+  ],
+  "equipment": [
+    "armor"
+  ]
+}

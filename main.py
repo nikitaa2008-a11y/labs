@@ -1,180 +1,247 @@
+# main.py
+# Замок дракона — Lab 6. ООП + SaveManager + генераторы.
+
 import random
-import os
-import castle
+import models
 import storage
 
 random.seed(52)
 
 
-def warn_low_hp():
-    for m in castle.low_hp(castle.hp):
-        print(f"ВНИМАНИЕ: {m}")
+class Game:
+    def __init__(self):
+        self.player = models.Player("Игрок", 100)
+        self.dragon = models.Dragon("Дракон", 100)
+        self.room_name = "gate"
+        self.inventory = []
+        self.sword_available = True
+        self.armor_available = True
+        self.game_over = False
 
+        self.rooms = {
+            "gate": models.Room("gate", "Вы у ворот замка. На севере - двор", {"north": "yard"}),
+            "yard": models.Room(
+                "yard",
+                "Вы во дворе замка. На восток - кузница, запад - башня, север - логово дракона",
+                {"south": "gate", "east": "forge", "west": "tower", "north": "lair"},
+            ),
+            "forge": models.Room("forge", "Вы в кузнице. На западе выход во двор", {"west": "yard"}),
+            "tower": models.Room(
+                "tower",
+                "Вы в башне. Наверху сокровищница, на востоке двор",
+                {"up": "treasury", "east": "yard"},
+            ),
+            "treasury": models.Room(
+                "treasury",
+                "Вы в сокровищнице. Вниз - башня",
+                {"down": "tower"},
+            ),
+            "lair": models.LairRoom(
+                "lair",
+                "Вы в логове дракона! Дракон здесь. На юге - двор",
+                {"south": "yard"},
+            ),
+        }
 
-def run_game():
-    room = castle.start_room
-    castle.hp = castle.start_hp
-    castle.dragon_hp = 100
-    castle.game_over = False
+        self.save_manager = storage.SaveManager()
 
-    gear = set()
-    inventory = []
-    sword_available = True
-    armor_available = True
+    def current_room(self):
+        return self.rooms[self.room_name]
 
-    # автозагрузка
-    # if os.path.exists(storage.save_file):
-    #     try:
-    #         data = storage.load_game()
-    #         room = data["room"]
-    #         castle.hp = data["hp"]
-    #         castle.dragon_hp = data.get("dragon_hp", 100)
-    #         inventory = list(data.get("inventory", []))
-    #         gear = set(data.get("equipment", []))
-    #         sword_available = "sword" not in gear
-    #         armor_available = "armor" not in gear
-    #         print("Игра загружена из castle_save.json.")
-    #         print()
-    #     except (ValueError, OSError) as e:
-    #         print(f"Не удалось загрузить сохранение: {e}")
-    #         print("Начинаем новую игру.")
-    #         print()
+    def describe_room(self):
+        r = self.current_room()
+        print(r.description)
+        if self.room_name == "forge" and self.sword_available:
+            print("Вы видите на одной из полок старый закаленный меч")
+        if self.room_name == "treasury" and self.armor_available:
+            print("Вы видите старую кирасу")
+        if self.room_name == "lair":
+            print("Дракон угрожающе смотрит на Вас")
+        print()
 
-    print("Замок дракона")
-    print("Соберите доспех и меч, победите дракона")
-    print("Введите help для просмотра списка команд")
-    print()
-    castle.describe(room, sword_available, armor_available)
-    warn_low_hp()
+    def warn_low_hp(self):
+        for m in models.low_hp(self.player.hp):
+            print(f"ВНИМАНИЕ: {m}")
 
-    while not castle.game_over:
-        command = input("> ").strip().lower()
-
-        if command == "":
-            continue
-
-        elif command == "help":
-            castle.show_help()
-
-        elif command == "look":
-            castle.describe(room, sword_available, armor_available)
-
-        elif command.startswith("go "):
-            direction = command[3:].strip().lower()
-            old_room = room
-            new_room = castle.move(room, direction)
-
-            if new_room == room:
-                print(f"Нельзя пройти {direction} из {room}.")
-                print()
-            else:
-                room = new_room
-                castle.describe(room, sword_available, armor_available)
-
-                if not ((old_room == "tower" and room == "treasury") or
-                        (old_room == "treasury" and room == "tower")):
-                    castle.hp = castle.random_event(castle.hp)
-
-                if castle.hp <= 0:
-                    print("Вы погибли! Поражение.")
-                    castle.game_over = True
-                else:
-                    warn_low_hp()
-
-        elif command.startswith("take "):
-            item = command[5:].strip().lower()
-            if room == castle.sword_room and item == castle.sword_name and sword_available:
-                sword_available = False
-                castle.add_gear(gear, "sword")
-                inventory.append("sword")
-                print("Вы взяли меч.")
-            elif room == castle.armor_room and item == castle.armor_name and armor_available:
-                armor_available = False
-                castle.add_gear(gear, "armor")
-                inventory.append("armor")
-                print("Вы взяли кирасу.")
-            else:
-                print(f"здесь нет предмета {item}.")
-
-        elif command.startswith("use "):
-            item = command[4:].strip().lower()
-            if item in gear:
-                if item == "sword":
-                    print("Вы проверяете меч: он наносит 30 урона дракону.")
-                elif item == "armor":
-                    print("Вы проверяете кирасу: она снижает урон дракона до 10.")
-                else:
-                    print(f"вы используете {item} (ничего не происходит)")
-            else:
-                print(f"у Вас нет {item}.")
-
-        elif command == "fight":
-            if room != "lair":
-                print("тут не с кем сражаться")
-            else:
-                has_sword = "sword" in gear
-                has_armor = "armor" in gear
-
-                attacks = castle.available_attacks(gear)
-                print("Доступные атаки:")
-                for i in range(len(attacks)):
-                    print(f"  {i + 1}. {attacks[i]}")
-
-                choice_str = input("Выберите атаку (1 или 2): ").strip()
-                if choice_str == "2":
-                    choice = 2
-                else:
-                    choice = 1
-
-                castle.fight(armor=has_armor, sword=has_sword, attack_choice=choice)
-
-                if not castle.game_over:
-                    warn_low_hp()
-
-        elif command == "save":
-            storage.save_game(room, castle.hp, castle.dragon_hp, inventory, gear)
-            print("Игра сохранена в castle_save.json")
-
-        elif command == "load":
-            try:
-                data = storage.load_game()
-                room = data["room"]
-                castle.hp = data["hp"]
-                castle.dragon_hp = data.get("dragon_hp", 100)
-                inventory = list(data.get("inventory", []))
-                gear = set(data.get("equipment", []))
-                sword_available = "sword" not in gear
-                armor_available = "armor" not in gear
-                print("Игра загружена.")
-                castle.describe(room, sword_available, armor_available)
-                warn_low_hp()
-            except (ValueError, OSError) as e:
-                print(f"Ошибка загрузки: {e}")
-
-        elif command == "exit":
-            print("выход из игры")
-            castle.game_over = True
-
+    def move(self, direction):
+        exits = self.current_room().exits
+        new_room = exits.get(direction)
+        if new_room is None:
+            print(f"Нельзя пройти {direction} из {self.room_name}.")
+            print()
+            return
+        old_room = self.room_name
+        self.room_name = new_room
+        self.describe_room()
+        if not ((old_room == "tower" and new_room == "treasury") or
+                (old_room == "treasury" and new_room == "tower")):
+            self.random_event()
+        if self.player.hp <= 0:
+            print("Вы погибли! Поражение.")
+            self.game_over = True
         else:
-            print(f"неизвестная команда '{command}', введите help для просмотра доступных команд")
+            self.warn_low_hp()
 
-    print()
-    print("игра завершена")
-    print(f"Собранное снаряжение: {castle.collected_equipment(gear)}")
+    def random_event(self):
+        if random.randint(1, 100) <= 30:
+            event = random.randint(1, 2)
+            if event == 1:
+                print("Рев дракона сотрясает замок, вы теряете 10 hp")
+                self.player.take_damage(10)
+            else:
+                print("Вы нашли сундук с целебными травами, вы восстановили 10 hp")
+                self.player.hp = self.player.hp + 10
+            print(f"Осталось hp:{self.player.hp}")
+            print()
 
-    missing = castle.missing_equipment(gear)
-    if missing:
-        print(f"Недостающее снаряжение: {missing}")
+    def take(self, item):
+        if self.room_name == "forge" and item == "sword" and self.sword_available:
+            self.sword_available = False
+            self.player.add_gear("sword")
+            self.inventory.append("sword")
+            print("Вы взяли меч.")
+        elif self.room_name == "treasury" and item == "armor" and self.armor_available:
+            self.armor_available = False
+            self.player.add_gear("armor")
+            self.inventory.append("armor")
+            print("Вы взяли кирасу.")
+        else:
+            print(f"здесь нет предмета {item}.")
 
-    print(f"Доступные атаки: {castle.available_attacks(gear)}")
+    def use(self, item):
+        if item in self.player.gear:
+            if item == "sword":
+                print("Вы проверяете меч: он наносит 30 урона дракону.")
+            elif item == "armor":
+                print("Вы проверяете кирасу: она снижает урон дракона до 10.")
+        else:
+            print(f"у Вас нет {item}.")
 
-    msgs = castle.low_hp(castle.hp)
-    if msgs:
-        print(f"Сообщения о здоровье: {msgs}")
+    def start_fight(self):
+        if self.room_name != "lair":
+            print("тут не с кем сражаться")
+            return
+
+        attacks = models.available_attacks(self.player.gear)
+        print("Доступные атаки:")
+        for i, a in enumerate(attacks, 1):
+            print(f"  {i}. {a}")
+        choice = input("Выберите атаку (1 или 2): ").strip()
+        choice_num = 2 if choice == "2" else 1
+
+        # Полиморфизм: игрок атакует дракона, дракон — игрока
+        chosen = attacks[choice_num - 1]
+        print(f"Вы применяете: {chosen}")
+
+        if choice_num == 1:
+            dmg = self.player.attack(self.dragon)
+        else:
+            if "armor" in self.player.gear:
+                dmg = 15
+                self.dragon.take_damage(dmg)
+            else:
+                dmg = 5
+                self.dragon.take_damage(dmg)
+
+        print(f"Вы наносите дракону {dmg} урона. У дракона осталось: {self.dragon.hp} hp.")
+        if self.dragon.hp <= 0:
+            print("Дракон повержен. Победа!")
+            self.game_over = True
+            return
+
+        # Дракон отвечает (полиморфно)
+        if choice_num == 2 and "armor" not in self.player.gear:
+            counter = 5
+            self.player.take_damage(counter)
+        else:
+            counter = self.dragon.attack(self.player)
+
+        print(f"Дракон атакует Вас! Вы теряете {counter} hp. Осталось hp: {self.player.hp}.")
+        if self.player.hp <= 0:
+            print("Вы погибли! Поражение.")
+            self.game_over = True
+        else:
+            self.warn_low_hp()
+
+    def save(self):
+        self.save_manager.save(
+            self.room_name,
+            self.player.hp,
+            self.dragon.hp,
+            self.inventory,
+            self.player.gear,
+        )
+        print("Игра сохранена в castle_save.json")
+
+    def load(self):
+        try:
+            data = self.save_manager.load()
+            self.room_name = data["room"]
+            self.player.hp = data["hp"]
+            self.dragon.hp = data.get("dragon_hp", 100)
+            self.inventory = list(data.get("inventory", []))
+            self.player.gear = set(data.get("equipment", []))
+            self.sword_available = "sword" not in self.player.gear
+            self.armor_available = "armor" not in self.player.gear
+            print("Игра загружена.")
+            self.describe_room()
+            self.warn_low_hp()
+        except (ValueError, OSError) as e:
+            print(f"Ошибка загрузки: {e}")
+
+    def run(self):
+        print("Замок дракона")
+        print("Соберите доспех и меч, победите дракона")
+        print("Введите help для просмотра списка команд")
+        print()
+        self.describe_room()
+        self.warn_low_hp()
+
+        while not self.game_over:
+            command = input("> ").strip().lower()
+            if command == "":
+                continue
+            elif command == "help":
+                print("доступные команды:")
+                print("use, go <direction>, look, take <sword/armor>, fight, save, load, exit")
+                print()
+            elif command == "look":
+                self.describe_room()
+            elif command.startswith("go "):
+                direction = command[3:].strip().lower()
+                self.move(direction)
+            elif command.startswith("take "):
+                item = command[5:].strip().lower()
+                self.take(item)
+            elif command.startswith("use "):
+                item = command[4:].strip().lower()
+                self.use(item)
+            elif command == "fight":
+                self.start_fight()
+            elif command == "save":
+                self.save()
+            elif command == "load":
+                self.load()
+            elif command == "exit":
+                print("выход из игры")
+                self.game_over = True
+            else:
+                print(f"неизвестная команда '{command}', введите help")
+
+        print()
+        print("игра завершена")
+        print(f"Собранное снаряжение: {models.collected_equipment(self.player.gear)}")
+        missing = models.missing_equipment(self.player.gear)
+        if missing:
+            print(f"Недостающее снаряжение: {missing}")
+        print(f"Доступные атаки: {models.available_attacks(self.player.gear)}")
+        msgs = models.low_hp(self.player.hp)
+        if msgs:
+            print(f"Сообщения о здоровье: {msgs}")
 
 
 
-run_game()
+Game().run()
 
 
 
