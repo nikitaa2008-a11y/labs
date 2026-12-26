@@ -2,8 +2,7 @@ import random
 
 
 class Equipment:
-    """Предмет снаряжения."""
-
+    
     def __init__(self, name, damage=0, defense=0):
         self.name = name
         self.damage = damage
@@ -20,7 +19,6 @@ class Equipment:
 
 
 class Character:
-    """Базовый персонаж: имя и здоровье."""
 
     def __init__(self, name, hp):
         self.name = name
@@ -40,7 +38,6 @@ class Character:
         self.hp = self.hp - amount
 
     def attack(self, target):
-        """Базовая атака (переопределяется в наследниках)."""
         target.take_damage(10)
 
     def __str__(self):
@@ -48,7 +45,6 @@ class Character:
 
 
 class Player(Character):
-    """Игрок с инвентарём и снаряжением."""
 
     def __init__(self, name="Игрок", hp=100):
         super().__init__(name, hp)
@@ -58,7 +54,6 @@ class Player(Character):
         self.gear.add(item_name)
 
     def attack(self, target):
-        """Атака игрока зависит от наличия меча."""
         damage = 30 if "sword" in self.gear else 10
         target.take_damage(damage)
         return damage
@@ -68,13 +63,11 @@ class Player(Character):
 
 
 class Dragon(Character):
-    """Дракон. Атакует сильнее, если у цели нет кирасы."""
 
     def __init__(self, name="Дракон", hp=100):
         super().__init__(name, hp)
 
     def attack(self, target):
-        """Дракон бьёт на 10, если у цели есть кираса, иначе на 30."""
         if isinstance(target, Player) and "armor" in target.gear:
             damage = 10
         else:
@@ -87,7 +80,6 @@ class Dragon(Character):
 
 
 class Room:
-    """Комната: имя, описание, направления перехода."""
 
     def __init__(self, name, description="", exits=None):
         self.name = name
@@ -98,7 +90,6 @@ class Room:
         print(self.description)
 
     def enter(self, game=None):
-        """Базовое действие при входе — просто описание комнаты."""
         self.describe()
 
     def __str__(self):
@@ -106,7 +97,6 @@ class Room:
 
 
 class LairRoom(Room):
-    """Логово дракона. При входе/бое запускается бой."""
 
     def __init__(self, name, description="", exits=None):
         super().__init__(name, description, exits)
