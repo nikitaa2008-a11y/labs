@@ -1,15 +1,21 @@
 import random
 
+# const
+
 start_room = "gate"
 start_hp = 100
-dragon_damage = 30
+dragon_hp = 100
+dragon_damage = 30        
 random_event_chance = 30
 stairs_damage = 20
 stairs_chance = 10
+low_hp_threshold = 30
+
+# locations
 
 rooms = ["gate", "yard", "forge", "tower", "treasury", "lair"]
 
-descriptions:dict = {
+descriptions = {
     "gate": "Вы у ворот замка. На севере - двор",
     "yard": "Вы во дворе замка. На восток - кузница, запад - башня, север - логово дракона",
     "forge": "Вы в кузнице. На западе выход во двор",
@@ -18,7 +24,7 @@ descriptions:dict = {
     "lair": "Вы в логове дракона! Дракон здесь. На юге - двор",
 }
 
-transitions:dict = {
+transitions = {
     "gate": {"north": "yard"},
     "yard": {"south": "gate", "east": "forge", "west": "tower", "north": "lair"},
     "forge": {"west": "yard"},
@@ -26,6 +32,8 @@ transitions:dict = {
     "treasury": {"down": "tower"},
     "lair": {"south": "yard"},
 }
+
+# items
 
 sword_room = "forge"
 sword_name = "sword"
@@ -35,10 +43,16 @@ armor_room = "treasury"
 armor_name = "armor"
 armor_desc = "Вы видите старую кирасу"
 
+all_equipment = ["sword", "armor"]
 needed_gear = {"sword", "armor"}
+
+# global vars
 
 hp = start_hp
 game_over = False
+
+
+# func
 
 def show_help():
     print("доступные команды:")
@@ -47,11 +61,13 @@ def show_help():
     print("look (осмотреть помещение на наличие предметов)")
     print("take <sword or armor> (взять предмет)")
     print("fight (доступно в логове дракона)")
+    print("save (сохранить игру)")
+    print("load (загрузить игру)")
     print("exit (выйти из игры)")
     print()
 
 
-def describe(room, sword_available, armor_available):
+def describe(room, sword_available=True, armor_available=True):
     print(descriptions.get(room, "Неизвестная локация"))
 
     if room == sword_room and sword_available:
@@ -80,48 +96,100 @@ def move(room, direction):
     return new_room
 
 
-def fight(armor=False, sword=False):
-    global hp, game_over
+def fight(armor=False, sword=False, attack_choice=0):
+    global hp, game_over, dragon_hp
 
-    if armor and sword:
-        print("Вы даете бой дракону...")
+    equipment = set()
+    if sword:
+        equipment.add("sword")
+    if armor:
+        equipment.add("armor")
+
+    attacks = available_attacks(equipment)
+
+    if attack_choice == 1:
+        # атака
+        damage = 30 if sword else 10
+        counter = 10 if armor else dragon_damage
+    else:
+        # защита
+        if armor:
+            damage = 15          
+            counter = 5
+        else:
+            damage = 5           
+            counter = 5
+
+    dragon_hp = dragon_hp - damage
+    print(f"Вы наносите дракону {damage} урона. У дракона осталось: {dragon_hp} hp.")
+
+    if dragon_hp <= 0:
         print("Дракон повержен. Победа!")
         game_over = True
         return hp
 
-    hp = hp - dragon_damage
-    print("Дракон атакует Вас!")
-    print(f"Вы теряете {dragon_damage} hp")
-    print(f"Осталось hp: {hp}.")
+    hp = hp - counter
+    print(f"Дракон атакует Вас! Вы теряете {counter} hp. Осталось hp: {hp}.")
+
     if hp <= 0:
         print("Вы погибли! Поражение.")
         game_over = True
+
     return hp
 
 
-def random_event(hp):
+def random_event(hp_now):
     if random.randint(1, 100) <= random_event_chance:
         event = random.randint(1, 2)
         if event == 1:
             print("Рев дракона сотрясает замок, вы теряете 10 hp")
-            hp = hp - 10
+            hp_now = hp_now - 10
         elif event == 2:
             print("Вы нашли сундук с целебными травами, вы восстановили 10 hp")
-            hp = hp + 10
-        print(f"Осталось hp:{hp}")
+            hp_now = hp_now + 10
+        print(f"Осталось hp:{hp_now}")
         print()
-    return hp  
+    return hp_now
+
 
 def add_gear(gear, g):
     gear.add(g)
     return gear
 
+
 def has_all(gear, needed):
     return needed.issubset(gear)
+
+
+# lab4
 
 def gear_upper(gear):
     return [g.upper() for g in gear]
 
+
 def rooms_without_lair():
     return [r for r in rooms if r != "lair"]
-    
+
+
+# lab5
+
+def collected_equipment(equipment):
+    return [item for item in all_equipment if item in equipment]
+
+
+def missing_equipment(equipment):
+    return [item for item in all_equipment if item not in equipment]
+
+
+def available_attacks(equipment):
+    return [
+        "Мощный удар мечом" if "sword" in equipment else "Удар кулаком",
+        "Блок щитом" if "armor" in equipment else "Уклонение",
+    ]
+
+
+def low_hp(hp_now):
+    return [
+        "У вас мало здоровья!",
+        "Срочно нужно лечение!",
+    ] if hp_now < low_hp_threshold else []
